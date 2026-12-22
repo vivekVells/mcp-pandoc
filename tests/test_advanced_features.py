@@ -858,3 +858,84 @@ class TestPptxOutputRobustness:
 
         assert result.is_error is False, result.content[0].text
         assert os.path.getsize(output) > 0
+
+
+class TestTxtInputFormat:
+    """`txt` input must work inline and be honoured for files. See #57.
+
+    "txt" is not a pandoc format in either direction and "plain" is a
+    writer only, so plain text is read with the markdown reader. Before the
+    fix, inline txt hard-failed with "Invalid input format" and the
+    input_file branch ignored input_format entirely.
+    """
+
+    async def _convert(self, arguments):
+        """Run a conversion through the client path and return the tool result."""
+        import mcp.types as types
+        from mcp_pandoc.server import call_tool
+
+        return await call_tool(
+            None, types.CallToolRequestParams(name="convert-contents", arguments=arguments)
+        )
+
+    @pytest.mark.asyncio
+    async def test_inline_txt_contents_convert(self):
+        """contents + input_format="txt" must not fail with Invalid input format."""
+        result = await self._convert(
+            {
+                "contents": "hello world\n\nsecond paragraph\n",
+                "input_format": "txt",
+                "output_format": "html",
+            }
+        )
+
+        assert result.is_error is False, result.content[0].text
+        assert "<p>hello world</p>" in result.content[0].text
+        assert "<p>second paragraph</p>" in result.content[0].text
+
+    @pytest.mark.asyncio
+    async def test_txt_file_with_declared_format_converts(self, tmp_path):
+        """A .txt input_file with input_format="txt" declared must convert."""
+        source = tmp_path / "notes.txt"
+        source.write_text("hello world\n\nsecond paragraph\n", encoding="utf-8")
+
+        result = await self._convert(
+            {"input_file": str(source), "input_format": "txt", "output_format": "html"}
+        )
+
+        assert result.is_error is False, result.content[0].text
+        assert "<p>hello world</p>" in result.content[0].text
+
+    @pytest.mark.asyncio
+    async def test_txt_file_without_declared_format_converts(self, tmp_path):
+        """A .txt input_file must convert even when input_format is omitted.
+
+        Extension inference alone cannot do this: pypandoc derives "txt"
+        from the extension, which is not a pandoc reader.
+        """
+        source = tmp_path / "notes.txt"
+        source.write_text("hello world\n", encoding="utf-8")
+
+        result = await self._convert({"input_file": str(source), "output_format": "html"})
+
+        assert result.is_error is False, result.content[0].text
+        assert "<p>hello world</p>" in result.content[0].text
+
+    @pytest.mark.asyncio
+    async def test_declared_input_format_overrides_file_extension(self, tmp_path):
+        """A declared input_format must win over extension inference for files.
+
+        The file is named .md but contains HTML. Honouring the declaration
+        yields a markdown heading; ignoring it (the old behaviour) passes
+        the raw HTML through the markdown reader unchanged.
+        """
+        source = tmp_path / "page.md"
+        source.write_text("<h1>Hi</h1><p>body</p>\n", encoding="utf-8")
+
+        result = await self._convert(
+            {"input_file": str(source), "input_format": "html", "output_format": "markdown"}
+        )
+
+        assert result.is_error is False, result.content[0].text
+        assert "# Hi" in result.content[0].text
+        assert "<h1>" not in result.content[0].text
