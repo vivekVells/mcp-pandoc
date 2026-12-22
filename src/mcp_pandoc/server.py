@@ -136,7 +136,12 @@ async def handle_list_tools() -> list[types.Tool]:
                     },
                     "input_format": {
                         "type": "string",
-                        "description": "Source format of the content (defaults to markdown)",
+                        "description": (
+                            "Source format of the content (defaults to markdown). When given "
+                            "with input_file, it overrides extension-based detection. 'txt' is "
+                            "plain text, read with pandoc's markdown reader (pandoc has no "
+                            "plain-text reader), so markdown syntax in the text is interpreted."
+                        ),
                         "default": "markdown",
                         "enum": list(INPUT_FORMATS)
                     },
@@ -203,8 +208,15 @@ async def handle_call_tool(
     input_file = arguments.get("input_file")
     output_file = arguments.get("output_file")
     output_format = arguments.get("output_format", "markdown").lower()
+    input_format_declared = arguments.get("input_format") is not None
     input_format = arguments.get("input_format", "markdown").lower()
-    # The public MCP schema uses "txt"; Pandoc names the equivalent writer "plain".
+    # The public MCP schema uses "txt", which is not a pandoc format in either
+    # direction. Pandoc names the equivalent writer "plain", but "plain" is
+    # write-only: there is no plain-text reader to map input onto. Plain text
+    # is therefore read with the markdown reader, which is also what the
+    # input_file branch effectively did for .txt files before #57. Note this
+    # means markdown syntax in the text is interpreted as markdown.
+    pandoc_input_format = "markdown" if input_format == "txt" else input_format
     pandoc_output_format = "plain" if output_format == "txt" else output_format
     reference_doc = arguments.get("reference_doc")
     filters = arguments.get("filters", [])
@@ -416,12 +428,25 @@ async def handle_call_tool(
             if not os.path.exists(input_file):
                 raise ValueError(f"Input file not found: {input_file}")
 
+            # Honour a declared input_format instead of silently ignoring it
+            # (#57). When none is declared, pass None so pypandoc infers the
+            # reader from the file extension, preserving the existing
+            # behaviour for e.g. .docx inputs. A .txt extension cannot be
+            # inferred ("txt" is not a pandoc reader), so map it explicitly
+            # unless a defaults file is left to name the reader.
+            if input_format_declared:
+                file_input_format = pandoc_input_format
+            elif not defaults_file and os.path.splitext(input_file)[1].lower() == ".txt":
+                file_input_format = "markdown"
+            else:
+                file_input_format = None
 
             if output_file:
                 # Convert file to file
                 converted_output = pypandoc.convert_file(
                     input_file,
                     pandoc_output_format,
+                    format=file_input_format,
                     outputfile=output_file,
                     extra_args=extra_args
                 )
@@ -434,6 +459,7 @@ async def handle_call_tool(
                 converted_output = pypandoc.convert_file(
                     input_file,
                     pandoc_output_format,
+                    format=file_input_format,
                     extra_args=extra_args
                 )
         else:
@@ -444,7 +470,7 @@ async def handle_call_tool(
                 pypandoc.convert_text(
                     contents,
                     pandoc_output_format,
-                    format=input_format,
+                    format=pandoc_input_format,
                     outputfile=output_file,
                     extra_args=extra_args
                 )
@@ -459,7 +485,7 @@ async def handle_call_tool(
                 converted_output = pypandoc.convert_text(
                     contents,
                     pandoc_output_format,
-                    format=input_format,
+                    format=pandoc_input_format,
                     extra_args=extra_args
                 )
 
@@ -546,7 +572,7 @@ async def call_tool(
 
 server = Server(
     "mcp-pandoc",
-    version="0.11.1",
+    version="0.11.2",
     on_list_tools=list_tools,
     on_call_tool=call_tool,
 )

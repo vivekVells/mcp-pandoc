@@ -63,7 +63,7 @@ More to come...
    - Inputs:
      - `contents` (string): Source content to convert (required if input_file not provided)
      - `input_file` (string): Complete path to input file (required if contents not provided)
-     - `input_format` (string): Source format of the content (defaults to markdown)
+     - `input_format` (string): Source format of the content (defaults to markdown). When given with `input_file`, it overrides extension-based detection. `txt` is plain text, read with pandoc's markdown reader (pandoc has no plain-text reader), so markdown syntax in the text is interpreted as markdown
      - `output_format` (string): Target format (defaults to markdown)
      - `output_file` (string): Complete path for output file (required for pdf, docx, rst, latex, epub, odt, pptx formats)
      - `reference_doc` (string): Path to a reference document to use for styling (supported for docx, odt and pptx output; the file must match the output format)
@@ -86,6 +86,7 @@ More to come...
      | **pptx** | ❌ | ✅ |
 
    - Note: For advanced formats (pdf, docx, rst, latex, epub, odt, pptx), an output_file path is required
+   - Note: `txt` is a project alias, not a pandoc format. Output maps to pandoc's `plain` writer; input is read with the markdown reader, since pandoc has no plain-text reader
 
 ### 🔧 Advanced Features
 

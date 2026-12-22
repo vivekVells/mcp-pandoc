@@ -30,6 +30,8 @@ _Last Updated: June 27, 2025_
 
 **PDF** and **PPTX** can be produced but not read, so they have no rows above.
 
+`txt` is a project alias, not a pandoc format: output uses pandoc's `plain` writer, and input is read with the markdown reader because pandoc has no plain-text reader, so markdown syntax in plain text is interpreted as markdown. A declared `input_format` overrides extension-based detection for `input_file`.
+
 Pandoc has never shipped a PDF reader. Pandoc gained a PowerPoint reader in 3.8.3 (2025-12-01), but Ubuntu 24.04 still ships pandoc 3.1.3 and this project declares no minimum, so `pptx` input is not offered. PPTX **output** needs no particular pandoc version; the writer has existed since pandoc 2.0.5.
 
 ### Format Categories
@@ -248,7 +250,7 @@ bibliography: references.bib"
 | `input_file`    | string | ✅\*     | File to convert               | `"/path/input.md"`          |
 | `output_format` | string | ✅       | Target format                 | `"docx"`, `"pdf"`, `"html"` |
 | `output_file`   | string | ⚠️\*\*   | Save location                 | `"/path/output.docx"`       |
-| `input_format`  | string | ❌       | Source format (auto-detected) | `"markdown"`                |
+| `input_format`  | string | ❌       | Source format (auto-detected for files unless declared; `txt` reads as markdown) | `"markdown"`                |
 | `reference_doc` | string | ❌       | DOCX, ODT or PPTX template, matching the output format | `"/path/template.docx"` |
 | `defaults_file` | string | ❌       | Pandoc defaults YAML config   | `"/path/defaults.yaml"`     |
 | `filters`       | array  | ❌       | Pandoc filters list           | `["/path/filter.py"]`       |
